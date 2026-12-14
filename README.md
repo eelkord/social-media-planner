@@ -22,7 +22,7 @@ server/                           Hosted service: MCP server, dashboard, OAuth, 
   src/auth/oauth-provider.ts      OAuth 2.1 sign-in for Claude (DCR, PKCE, refresh rotation)
   src/billing/stripe.ts           Checkout, customer portal, webhook → plan
   src/http/app.ts                 Express app: /mcp, dashboard, /oauth, /billing, /webhooks
-  src/db/schema.sql               Postgres schema
+  src/db/schema.ts                Postgres schema (applied on startup)
 ```
 
 ## Run locally

@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
 import pg from "pg";
 import type { ApiKey, Brand, ConnectedAccount, InboundMessage, OAuthClient, OAuthCode, OAuthToken, Post, Workspace } from "../domain.js";
+import { SCHEMA_SQL } from "../db/schema.js";
 import type { Store } from "./types.js";
 
 const toCamel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -23,11 +23,9 @@ export class PostgresStore implements Store {
   constructor(private pool: pg.Pool) {}
 
   static async connect(databaseUrl: string): Promise<PostgresStore> {
-    const pool = new pg.Pool({ connectionString: databaseUrl });
-    const schema = await readFile(new URL("../../src/db/schema.sql", import.meta.url), "utf8").catch(() =>
-      readFile(new URL("../db/schema.sql", import.meta.url), "utf8"),
-    );
-    await pool.query(schema);
+    // Small pool: on serverless each instance holds its own; point DATABASE_URL at a transaction pooler.
+    const pool = new pg.Pool({ connectionString: databaseUrl, max: Number(process.env.PG_POOL_MAX ?? 5) });
+    await pool.query(SCHEMA_SQL);
     return new PostgresStore(pool);
   }
 

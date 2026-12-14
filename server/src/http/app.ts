@@ -111,6 +111,15 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
     res.json({ ok: true });
   });
 
+  // Publishes due scheduled posts. Called by Vercel Cron (see vercel.json) or any external scheduler.
+  app.get("/cron/scheduler", async (req, res) => {
+    if (!s.config.cronSecret || req.headers.authorization !== `Bearer ${s.config.cronSecret}`) {
+      res.status(401).end();
+      return;
+    }
+    res.json({ published: await svc.runScheduler(s) });
+  });
+
   // ---------- MCP (Claude plugin connector) ----------
   app.post("/mcp", mcpAuth, async (req, res) => {
     const server = buildMcpServer(s, req.workspace!.id);
