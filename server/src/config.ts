@@ -4,6 +4,8 @@ export interface Config {
   /** Express "trust proxy" setting: number of proxy hops in front of the app (needed for rate limiting behind a load balancer). */
   trustProxy: number | false;
   databaseUrl?: string;
+  /** Shared secret for /cron/* endpoints. Vercel Cron sends it as a Bearer token. */
+  cronSecret?: string;
   tokenEncryptionKey: string;
   stripe: { secretKey?: string; webhookSecret?: string; pricePro?: string; priceCompany?: string };
   meta: { appId?: string; appSecret?: string; webhookVerifyToken?: string; graphVersion: string };
@@ -17,9 +19,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!tokenEncryptionKey) throw new Error("TOKEN_ENCRYPTION_KEY is required (openssl rand -base64 32)");
   return {
     port: Number(env.PORT ?? 3000),
-    publicUrl: (env.PUBLIC_URL ?? "http://localhost:3000").replace(/\/$/, ""),
-    trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : false,
+    publicUrl: (env.PUBLIC_URL ?? (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, ""),
+    trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : env.VERCEL ? 1 : false,
     databaseUrl: env.DATABASE_URL,
+    cronSecret: env.CRON_SECRET,
     tokenEncryptionKey,
     stripe: {
       secretKey: env.STRIPE_SECRET_KEY,

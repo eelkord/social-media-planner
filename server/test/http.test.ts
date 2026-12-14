@@ -103,3 +103,14 @@ describe("HTTP app", () => {
     expect(dash.text).toContain("0 of 1 brands used");
   });
 });
+
+describe("cron endpoint", () => {
+  it("requires the cron secret", async () => {
+    const s = testServices();
+    s.config.cronSecret = "cron_secret";
+    const app = createApp(s);
+    expect((await request(app).get("/cron/scheduler")).status).toBe(401);
+    const ok = await request(app).get("/cron/scheduler").set("authorization", "Bearer cron_secret");
+    expect(ok.body).toEqual({ published: 0 });
+  });
+});

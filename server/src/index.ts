@@ -1,22 +1,17 @@
-import { stripeClient } from "./billing/stripe.js";
-import { loadConfig } from "./config.js";
-import { createApp } from "./http/app.js";
-import { runScheduler, type Services } from "./services/app-services.js";
-import { MemoryStore } from "./store/memory.js";
-import { PostgresStore } from "./store/postgres.js";
+import { bootstrap } from "./bootstrap.js";
+import { runScheduler } from "./services/app-services.js";
 
-const config = loadConfig();
-const store = config.databaseUrl ? await PostgresStore.connect(config.databaseUrl) : new MemoryStore();
-if (!config.databaseUrl) console.warn("DATABASE_URL not set: using in-memory store (data is lost on restart).");
+const { app, services, config } = await bootstrap();
 
-const services: Services = { store, config };
-const stripe = config.stripe.secretKey ? stripeClient(config) : undefined;
+// On Vercel the default export is the request handler and Vercel Cron calls /cron/scheduler.
+// Elsewhere, run a normal server with an in-process scheduler.
+if (!process.env.VERCEL) {
+  app.listen(config.port, () => {
+    console.log(`Social Media Planner listening on ${config.publicUrl} (port ${config.port})`);
+  });
+  setInterval(() => {
+    runScheduler(services).catch((e) => console.error("scheduler", e));
+  }, 60_000);
+}
 
-createApp(services, { stripe }).listen(config.port, () => {
-  console.log(`Social Media Planner listening on ${config.publicUrl} (port ${config.port})`);
-});
-
-// Publish due scheduled posts every minute.
-setInterval(() => {
-  runScheduler(services).catch((e) => console.error("scheduler", e));
-}, 60_000);
+export default app;

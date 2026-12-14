@@ -1,3 +1,6 @@
+// Postgres schema, applied on startup (every statement is idempotent).
+// Embedded as a string so serverless bundles don't need to ship the .sql file.
+export const SCHEMA_SQL = `
 -- Social Media Planner schema (Postgres 14+)
 
 create table if not exists workspaces (
@@ -99,3 +102,4 @@ create table if not exists oauth_tokens (
   created_at timestamptz not null default now()
 );
 create index if not exists oauth_tokens_workspace_idx on oauth_tokens (workspace_id);
+`;
