@@ -1,6 +1,9 @@
+import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
+import { getOAuthProtectedResourceMetadataUrl, mcpAuthRouter } from "@modelcontextprotocol/sdk/server/auth/router.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import express, { type NextFunction, type Request, type Response } from "express";
 import type Stripe from "stripe";
+import { checkCsrf, csrfToken, mcpResourceUrl, readPending, SCOPE, SmpOAuthProvider, type PendingAuthorization } from "../auth/oauth-provider.js";
 import { applyStripeEvent, createCheckoutUrl, createPortalUrl } from "../billing/stripe.js";
 import { PLATFORMS, type Platform, type Workspace } from "../domain.js";
 import { buildMcpServer } from "../mcp/server.js";
@@ -39,21 +42,58 @@ const isPlatform = (p: string): p is Platform => (PLATFORMS as string[]).include
 export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
   const app = express();
   const secure = s.config.publicUrl.startsWith("https://");
+  app.set("trust proxy", s.config.trustProxy);
+  const oauth = new SmpOAuthProvider(s.store, s.config);
+  const mcpUrl = new URL(mcpResourceUrl(s.config));
 
   // Keep the raw body for webhook signature checks.
   app.use(express.json({ limit: "2mb", verify: (req, _res, buf) => ((req as Request).rawBody = buf) }));
   app.use(express.urlencoded({ extended: false }));
 
-  const bearerAuth = async (req: Request, res: Response, next: NextFunction) => {
+  // OAuth 2.1 endpoints for Claude's connector sign-in: discovery metadata, /authorize, /token, /register, /revoke.
+  app.use(
+    mcpAuthRouter({
+      provider: oauth,
+      issuerUrl: new URL(s.config.publicUrl),
+      resourceServerUrl: mcpUrl,
+      scopesSupported: [SCOPE],
+      resourceName: "Social Media Planner",
+      serviceDocumentationUrl: new URL(`${s.config.publicUrl}/`),
+    }),
+  );
+
+  const oauthBearer = requireBearerAuth({
+    verifier: oauth,
+    requiredScopes: [SCOPE],
+    resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl),
+    expectedResource: mcpUrl,
+  });
+
+  /** Accepts an OAuth access token (Claude connector) or an smp_ API key (Claude Code, scripts). */
+  const mcpAuth = async (req: Request, res: Response, next: NextFunction) => {
     const header = req.headers.authorization ?? "";
-    const key = header.startsWith("Bearer ") ? header.slice(7) : undefined;
-    const workspace = key ? await svc.workspaceForApiKey(s, key) : undefined;
-    if (!workspace) {
-      res.status(401).json({ error: "Missing or invalid API key. Create one at /dashboard." });
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (token.startsWith("smp_")) {
+      const workspace = await svc.workspaceForApiKey(s, token);
+      if (!workspace) {
+        res.status(401).json({ error: "Invalid API key. Create one at /dashboard." });
+        return;
+      }
+      req.workspace = workspace;
+      next();
       return;
     }
-    req.workspace = workspace;
-    next();
+    oauthBearer(req, res, async (err?: unknown) => {
+      if (err) return next(err);
+      const workspaceId = req.auth?.extra?.workspaceId;
+      const workspace = typeof workspaceId === "string" ? await s.store.getWorkspace(workspaceId) : undefined;
+      if (!workspace) {
+        res.status(401).json({ error: "invalid_token", error_description: "Workspace not found" });
+        return;
+      }
+      req.workspace = workspace;
+      next();
+    });
   };
 
   const cookieAuth = async (req: Request, res: Response, next: NextFunction) => {
@@ -72,7 +112,7 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
   });
 
   // ---------- MCP (Claude plugin connector) ----------
-  app.post("/mcp", bearerAuth, async (req, res) => {
+  app.post("/mcp", mcpAuth, async (req, res) => {
     const server = buildMcpServer(s, req.workspace!.id);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on("close", () => {
@@ -236,7 +276,106 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
     res.redirect("/dashboard");
   });
 
-  // ---------- OAuth ----------
+
+  // ---------- OAuth consent (Claude connector sign-in) ----------
+  const renderConsent = async (res: Response, signed: string, pending: PendingAuthorization, workspace?: Workspace, sessionKey?: string, newKey?: string) => {
+    const client = await s.store.getOAuthClient(pending.clientId);
+    const clientName = String(client?.info.client_name ?? "Claude");
+    const host = new URL(pending.redirectUri).host;
+    const req = `<input type="hidden" name="request" value="${esc(signed)}">`;
+    if (!workspace || !sessionKey) {
+      res.send(
+        page(
+          "Sign in",
+          `<h1>Connect ${esc(clientName)} to Social Media Planner</h1>
+          <div class="card"><h3>New here?</h3><form method="post" action="/oauth/consent/session">${req}
+            <input type="hidden" name="mode" value="signup">
+            <p><input name="name" placeholder="Company or your name" required></p><button>Create a free workspace</button></form></div>
+          <div class="card"><h3>Already have a workspace?</h3><form method="post" action="/oauth/consent/session">${req}
+            <input type="hidden" name="mode" value="login">
+            <p><input name="key" placeholder="Your API key (smp_…)" size="50" required></p><button>Log in</button></form></div>`,
+        ),
+      );
+      return;
+    }
+    const csrf = csrfToken(s.config, sessionKey, signed);
+    res.send(
+      page(
+        "Allow access",
+        `${newKey ? `<div class="card"><p>Workspace created. Save this key to log in to the dashboard later (shown once):</p><p><code>${esc(newKey)}</code></p></div>` : ""}
+        <h1>Allow ${esc(clientName)} to use ${esc(workspace.name)}?</h1>
+        <p>${esc(clientName)} will be able to read your brands, analytics, comments and messages, and publish posts and replies when you approve them in the chat.</p>
+        <p class="muted">You'll be sent back to ${esc(host)}.</p>
+        <form method="post" action="/oauth/consent">${req}<input type="hidden" name="csrf" value="${esc(csrf)}">
+          <button name="decision" value="allow">Allow</button> &nbsp; <button name="decision" value="deny" style="background:#888">Cancel</button>
+        </form>`,
+      ),
+    );
+  };
+
+  const consentError = (res: Response, e: unknown) =>
+    res.status(400).send(page("Sign-in problem", `<h1>Sign-in problem</h1><p>${esc(e instanceof Error ? e.message : e)}</p>`));
+
+  app.get("/oauth/consent", async (req, res) => {
+    const signed = String(req.query.request ?? "");
+    let pending: PendingAuthorization;
+    try {
+      pending = readPending(s.config, signed);
+    } catch (e) {
+      consentError(res, e);
+      return;
+    }
+    const key = cookie(req, COOKIE);
+    const workspace = key ? await svc.workspaceForApiKey(s, key) : undefined;
+    await renderConsent(res, signed, pending, workspace, workspace ? key : undefined);
+  });
+
+  app.post("/oauth/consent/session", async (req, res) => {
+    const signed = String(req.body?.request ?? "");
+    let pending: PendingAuthorization;
+    try {
+      pending = readPending(s.config, signed);
+    } catch (e) {
+      consentError(res, e);
+      return;
+    }
+    if (req.body?.mode === "signup") {
+      const { workspace, apiKey } = await svc.signUp(s, String(req.body?.name ?? "").trim() || "My workspace");
+      setKeyCookie(res, apiKey, secure);
+      await renderConsent(res, signed, pending, workspace, apiKey, apiKey);
+      return;
+    }
+    const key = String(req.body?.key ?? "").trim();
+    const workspace = await svc.workspaceForApiKey(s, key);
+    if (!workspace) {
+      res.status(401);
+      await renderConsent(res, signed, pending);
+      return;
+    }
+    setKeyCookie(res, key, secure);
+    await renderConsent(res, signed, pending, workspace, key);
+  });
+
+  app.post("/oauth/consent", async (req, res) => {
+    const signed = String(req.body?.request ?? "");
+    let pending: PendingAuthorization;
+    try {
+      pending = readPending(s.config, signed);
+    } catch (e) {
+      consentError(res, e);
+      return;
+    }
+    const key = cookie(req, COOKIE);
+    const workspace = key ? await svc.workspaceForApiKey(s, key) : undefined;
+    if (!workspace || !key || !checkCsrf(s.config, key, signed, String(req.body?.csrf ?? ""))) {
+      res.status(403).send(page("Sign-in problem", "<p>Your session changed. Start again from Claude.</p>"));
+      return;
+    }
+    const target = req.body?.decision === "allow" ? await oauth.approve(pending, workspace.id) : oauth.deny(pending);
+    res.redirect(302, target);
+  });
+
+  // ---------- OAuth (connecting social accounts) ----------
   app.get("/oauth/:platform/start", cookieAuth, async (req, res) => {
     const platform = String(req.params.platform);
     if (!isPlatform(platform)) {

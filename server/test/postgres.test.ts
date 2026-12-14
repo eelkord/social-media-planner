@@ -34,5 +34,20 @@ describe.skipIf(!url)("PostgresStore", () => {
 
     await store.addInboundMessage({ id: `m_${workspace.id}`, accountId: a1.id, conversationId: "c", from: "1999", text: "hey", receivedAt: new Date() });
     expect((await store.listInboundMessages(a1.id, 5))[0]).toMatchObject({ from: "1999", text: "hey" });
+
+    // OAuth store
+    const clientId = `client_${workspace.id}`;
+    await store.createOAuthClient({ clientId, info: { client_id: clientId, redirect_uris: ["https://claude.ai/cb"] }, createdAt: new Date() });
+    expect((await store.getOAuthClient(clientId))?.info).toMatchObject({ redirect_uris: ["https://claude.ai/cb"] });
+    const code = { codeHash: `h_${workspace.id}`, clientId, workspaceId: workspace.id, codeChallenge: "c", redirectUri: "https://claude.ai/cb", scopes: ["social"], resource: "https://app.example.com/mcp", expiresAt: new Date(Date.now() + 60_000) };
+    await store.createOAuthCode(code);
+    expect((await store.getOAuthCode(code.codeHash))?.scopes).toEqual(["social"]);
+    expect((await store.takeOAuthCode(code.codeHash))?.workspaceId).toBe(workspace.id);
+    expect(await store.takeOAuthCode(code.codeHash)).toBeUndefined();
+    const tokenHash = `t_${workspace.id}`;
+    await store.createOAuthToken({ tokenHash, kind: "access", clientId, workspaceId: workspace.id, scopes: ["social"], resource: code.resource, expiresAt: new Date(Date.now() + 60_000), revoked: false, createdAt: new Date() });
+    expect(await store.getOAuthToken(tokenHash)).toMatchObject({ kind: "access", revoked: false, scopes: ["social"] });
+    await store.revokeOAuthToken(tokenHash);
+    expect((await store.getOAuthToken(tokenHash))?.revoked).toBe(true);
   });
 });

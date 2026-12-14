@@ -19,6 +19,7 @@ server/                           Hosted service: MCP server, dashboard, OAuth, 
   src/mcp/server.ts               MCP tools Claude calls
   src/platforms/                  One adapter per platform (official APIs)
   src/services/app-services.ts    Brands, plan limits, posting, scheduling, inbox
+  src/auth/oauth-provider.ts      OAuth 2.1 sign-in for Claude (DCR, PKCE, refresh rotation)
   src/billing/stripe.ts           Checkout, customer portal, webhook → plan
   src/http/app.ts                 Express app: /mcp, dashboard, /oauth, /billing, /webhooks
   src/db/schema.sql               Postgres schema
@@ -33,12 +34,25 @@ set -a; . ./.env; set +a
 npm run dev                     # http://localhost:3000
 ```
 
-Without `DATABASE_URL` the server uses an in-memory store. Sign up at `/signup` to get an API key, then point the plugin at it:
+Without `DATABASE_URL` the server uses an in-memory store. Point the plugin at it and sign in when Claude asks:
 
 ```bash
-export SMP_URL=http://localhost:3000 SMP_API_KEY=smp_...
+export SMP_URL=http://localhost:3000
 claude --plugin-dir plugin/social-media-planner
 ```
+
+## How Claude signs in
+
+The MCP endpoint (`/mcp`) is an OAuth 2.1 protected resource, which is what Claude's connector directory requires:
+
+1. Claude calls `/mcp`, gets `401` with a `WWW-Authenticate` header pointing to `/.well-known/oauth-protected-resource/mcp`.
+2. It reads `/.well-known/oauth-authorization-server`, registers itself at `/register` (dynamic client registration), and opens `/authorize` with PKCE.
+3. The user lands on `/oauth/consent`, creates a workspace or logs in, and clicks **Allow**.
+4. Claude exchanges the code at `/token` for a 1-hour access token and a 30-day refresh token (rotated on every use; revocable at `/revoke`).
+
+Tokens are opaque and stored only as SHA-256 hashes, bound to the workspace and to the `/mcp` resource. `smp_` API keys still work on `/mcp` for Claude Code and scripts.
+
+For production, set `PUBLIC_URL` to your `https://` address (the issuer must be HTTPS) and `TRUST_PROXY=1` if you run behind a load balancer, so the OAuth endpoints' rate limits see real client IPs.
 
 ## Tests
 
@@ -65,7 +79,7 @@ npm run typecheck
 
 ## Not done yet
 
-- OAuth 2.1 sign-in for the MCP server (needed for the claude.ai connector directory; the plugin uses an API key header today)
+- Email and password (or magic-link) login: the dashboard and the sign-in page log in with the workspace API key for now
 - Team seats and roles (limits are defined in `plans.ts` but not enforced)
 - WhatsApp Embedded Signup and message templates
 - Streaming uploads for large YouTube videos
