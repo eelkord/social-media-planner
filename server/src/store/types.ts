@@ -1,4 +1,4 @@
-import type { ApiKey, Brand, ConnectedAccount, InboundMessage, Post, Workspace } from "../domain.js";
+import type { ApiKey, Brand, ConnectedAccount, InboundMessage, OAuthClient, OAuthCode, OAuthToken, Post, Workspace } from "../domain.js";
 
 export interface Store {
   createWorkspace(w: Workspace): Promise<void>;
@@ -31,4 +31,14 @@ export interface Store {
 
   addInboundMessage(m: InboundMessage): Promise<void>;
   listInboundMessages(accountId: string, limit: number): Promise<InboundMessage[]>;
+
+  createOAuthClient(c: OAuthClient): Promise<void>;
+  getOAuthClient(clientId: string): Promise<OAuthClient | undefined>;
+  createOAuthCode(c: OAuthCode): Promise<void>;
+  /** Returns and deletes the code, so each code works once. */
+  takeOAuthCode(codeHash: string): Promise<OAuthCode | undefined>;
+  getOAuthCode(codeHash: string): Promise<OAuthCode | undefined>;
+  createOAuthToken(t: OAuthToken): Promise<void>;
+  getOAuthToken(tokenHash: string): Promise<OAuthToken | undefined>;
+  revokeOAuthToken(tokenHash: string): Promise<void>;
 }

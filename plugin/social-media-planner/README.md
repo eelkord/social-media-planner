@@ -4,19 +4,21 @@ Run Instagram, Facebook, YouTube, TikTok and WhatsApp from Claude.
 
 ## Install
 
-1. Create a free workspace at your Social Media Planner site and copy your API key.
-2. Set two environment variables where Claude runs:
-   - `SMP_API_KEY`: your API key (`smp_…`)
-   - `SMP_URL`: your Social Media Planner address, for example `https://app.example.com`
-3. In Claude, add the marketplace and install the plugin:
+1. In Claude, add the marketplace and install the plugin:
    ```
    /plugin marketplace add eelkord/social-media-planner
    /plugin install social-media-planner@social-media-planner
    ```
+2. The first time Claude uses it, you're asked to sign in. Create a free workspace (or log in) and click **Allow**. No API key needed.
+
+Self-hosting or testing locally? Set `SMP_URL` to your server's address before starting Claude. To use an API key instead of signing in (scripts, CI), add the server yourself:
+```
+claude mcp add --transport http social-media-planner "$SMP_URL/mcp" --header "Authorization: Bearer smp_..."
+```
 
 ## What's inside
 
-- **Connector** (`.mcp.json`): the hosted Social Media Planner server.
+- **Connector** (`.mcp.json`): the hosted Social Media Planner server, with OAuth sign-in.
 - **Skills**: weekly-report, inbox-triage, repurpose-content, brand-voice.
 - **Commands**: `/schedule`, `/inbox`, `/report`, `/connect`.
 

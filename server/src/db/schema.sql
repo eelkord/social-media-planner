@@ -68,3 +68,34 @@ create table if not exists inbound_messages (
   received_at timestamptz not null
 );
 create index if not exists inbound_account_idx on inbound_messages (account_id, received_at desc);
+
+-- OAuth 2.1 for the MCP server (Claude connector sign-in)
+create table if not exists oauth_clients (
+  client_id text primary key,
+  info jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists oauth_codes (
+  code_hash text primary key,
+  client_id text not null references oauth_clients(client_id) on delete cascade,
+  workspace_id text not null references workspaces(id) on delete cascade,
+  code_challenge text not null,
+  redirect_uri text not null,
+  scopes text[] not null default '{}',
+  resource text not null,
+  expires_at timestamptz not null
+);
+
+create table if not exists oauth_tokens (
+  token_hash text primary key,
+  kind text not null check (kind in ('access', 'refresh')),
+  client_id text not null references oauth_clients(client_id) on delete cascade,
+  workspace_id text not null references workspaces(id) on delete cascade,
+  scopes text[] not null default '{}',
+  resource text not null,
+  expires_at timestamptz not null,
+  revoked boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists oauth_tokens_workspace_idx on oauth_tokens (workspace_id);

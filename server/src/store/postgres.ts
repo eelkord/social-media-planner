@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import pg from "pg";
-import type { ApiKey, Brand, ConnectedAccount, InboundMessage, Post, Workspace } from "../domain.js";
+import type { ApiKey, Brand, ConnectedAccount, InboundMessage, OAuthClient, OAuthCode, OAuthToken, Post, Workspace } from "../domain.js";
 import type { Store } from "./types.js";
 
 const toCamel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -184,5 +184,30 @@ export class PostgresStore implements Store {
       [accountId, limit],
       MESSAGE_COLS,
     );
+  }
+
+  async createOAuthClient(c: OAuthClient) {
+    await this.pool.query("insert into oauth_clients (client_id, info, created_at) values ($1, $2, $3)", [c.clientId, JSON.stringify(c.info), c.createdAt]);
+  }
+  getOAuthClient(clientId: string) {
+    return this.one<OAuthClient>("select * from oauth_clients where client_id = $1", [clientId]);
+  }
+  createOAuthCode(c: OAuthCode) {
+    return this.insert("oauth_codes", c);
+  }
+  takeOAuthCode(codeHash: string) {
+    return this.one<OAuthCode>("delete from oauth_codes where code_hash = $1 returning *", [codeHash]);
+  }
+  getOAuthCode(codeHash: string) {
+    return this.one<OAuthCode>("select * from oauth_codes where code_hash = $1", [codeHash]);
+  }
+  createOAuthToken(t: OAuthToken) {
+    return this.insert("oauth_tokens", t);
+  }
+  getOAuthToken(tokenHash: string) {
+    return this.one<OAuthToken>("select * from oauth_tokens where token_hash = $1", [tokenHash]);
+  }
+  async revokeOAuthToken(tokenHash: string) {
+    await this.pool.query("update oauth_tokens set revoked = true where token_hash = $1", [tokenHash]);
   }
 }

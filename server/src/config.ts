@@ -1,6 +1,8 @@
 export interface Config {
   port: number;
   publicUrl: string;
+  /** Express "trust proxy" setting: number of proxy hops in front of the app (needed for rate limiting behind a load balancer). */
+  trustProxy: number | false;
   databaseUrl?: string;
   tokenEncryptionKey: string;
   stripe: { secretKey?: string; webhookSecret?: string; pricePro?: string; priceCompany?: string };
@@ -16,6 +18,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: Number(env.PORT ?? 3000),
     publicUrl: (env.PUBLIC_URL ?? "http://localhost:3000").replace(/\/$/, ""),
+    trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : false,
     databaseUrl: env.DATABASE_URL,
     tokenEncryptionKey,
     stripe: {

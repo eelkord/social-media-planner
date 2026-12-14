@@ -1,4 +1,4 @@
-import type { ApiKey, Brand, ConnectedAccount, InboundMessage, Post, Workspace } from "../domain.js";
+import type { ApiKey, Brand, ConnectedAccount, InboundMessage, OAuthClient, OAuthCode, OAuthToken, Post, Workspace } from "../domain.js";
 import type { Store } from "./types.js";
 
 /** In-memory store for tests and local development without Postgres. */
@@ -9,6 +9,9 @@ export class MemoryStore implements Store {
   accounts = new Map<string, ConnectedAccount>();
   posts = new Map<string, Post>();
   messages: InboundMessage[] = [];
+  oauthClients = new Map<string, OAuthClient>();
+  oauthCodes = new Map<string, OAuthCode>();
+  oauthTokens = new Map<string, OAuthToken>();
 
   async createWorkspace(w: Workspace) {
     this.workspaces.set(w.id, { ...w });
@@ -108,5 +111,33 @@ export class MemoryStore implements Store {
       .filter((m) => m.accountId === accountId)
       .sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime())
       .slice(0, limit);
+  }
+
+  async createOAuthClient(c: OAuthClient) {
+    this.oauthClients.set(c.clientId, c);
+  }
+  async getOAuthClient(clientId: string) {
+    return this.oauthClients.get(clientId);
+  }
+  async createOAuthCode(c: OAuthCode) {
+    this.oauthCodes.set(c.codeHash, c);
+  }
+  async takeOAuthCode(codeHash: string) {
+    const c = this.oauthCodes.get(codeHash);
+    this.oauthCodes.delete(codeHash);
+    return c;
+  }
+  async getOAuthCode(codeHash: string) {
+    return this.oauthCodes.get(codeHash);
+  }
+  async createOAuthToken(t: OAuthToken) {
+    this.oauthTokens.set(t.tokenHash, { ...t });
+  }
+  async getOAuthToken(tokenHash: string) {
+    return this.oauthTokens.get(tokenHash);
+  }
+  async revokeOAuthToken(tokenHash: string) {
+    const t = this.oauthTokens.get(tokenHash);
+    if (t) t.revoked = true;
   }
 }

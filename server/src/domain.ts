@@ -77,3 +77,36 @@ export interface InboundMessage {
   text: string;
   receivedAt: Date;
 }
+
+/** An OAuth client registered by Claude (or another MCP client) via dynamic client registration. */
+export interface OAuthClient {
+  clientId: string;
+  /** The full RFC 7591 client information, as returned at registration. */
+  info: Record<string, unknown>;
+  createdAt: Date;
+}
+
+export interface OAuthCode {
+  /** sha256 of the authorization code. */
+  codeHash: string;
+  clientId: string;
+  workspaceId: string;
+  codeChallenge: string;
+  redirectUri: string;
+  scopes: string[];
+  resource: string;
+  expiresAt: Date;
+}
+
+export interface OAuthToken {
+  /** sha256 of the token. */
+  tokenHash: string;
+  kind: "access" | "refresh";
+  clientId: string;
+  workspaceId: string;
+  scopes: string[];
+  resource: string;
+  expiresAt: Date;
+  revoked: boolean;
+  createdAt: Date;
+}
