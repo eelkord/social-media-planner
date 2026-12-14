@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "social-media-planner": {
+      "type": "http",
+      "url": "${SMP_URL:-https://app.example.com}/mcp",
+      "headers": { "Authorization": "Bearer ${SMP_API_KEY}" }
+    }
+  }
+}

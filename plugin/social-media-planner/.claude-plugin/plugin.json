@@ -1,0 +1,20 @@
+{
+  "name": "social-media-planner",
+  "version": "0.1.0",
+  "description": "Schedule posts, read analytics, and answer comments and DMs across Instagram, Facebook, YouTube, TikTok and WhatsApp. Free for 1 brand, $10/month for 5, $30/month for unlimited.",
+  "author": {
+    "name": "Social Media Planner"
+  },
+  "keywords": [
+    "instagram",
+    "facebook",
+    "youtube",
+    "tiktok",
+    "whatsapp",
+    "social media",
+    "scheduling",
+    "inbox"
+  ],
+  "homepage": "https://app.example.com",
+  "privacyPolicyUrl": "https://app.example.com/privacy"
+}
