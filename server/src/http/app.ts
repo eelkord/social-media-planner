@@ -9,6 +9,7 @@ import { PLATFORMS, type Platform, type Workspace } from "../domain.js";
 import { buildMcpServer } from "../mcp/server.js";
 import { adapters } from "../platforms/index.js";
 import { PlanLimitError, PLANS, planFor, writableBrandIds } from "../plans.js";
+import { PlatformNotConfiguredError } from "../services/errors.js";
 import * as svc from "../services/app-services.js";
 import { esc, page } from "./html.js";
 import { ingestMetaWebhook, verifyMetaSignature } from "./webhooks.js";
@@ -20,7 +21,7 @@ declare module "express-serve-static-core" {
   }
 }
 
-const COOKIE = "smp_key";
+const COOKIE = "lixa_key";
 
 function cookie(req: Request, name: string): string | undefined {
   for (const part of (req.headers.cookie ?? "").split(";")) {
@@ -57,7 +58,7 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
       issuerUrl: new URL(s.config.publicUrl),
       resourceServerUrl: mcpUrl,
       scopesSupported: [SCOPE],
-      resourceName: "Social Media Planner",
+      resourceName: "LIXA",
       serviceDocumentationUrl: new URL(`${s.config.publicUrl}/`),
     }),
   );
@@ -69,11 +70,11 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
     expectedResource: mcpUrl,
   });
 
-  /** Accepts an OAuth access token (Claude connector) or an smp_ API key (Claude Code, scripts). */
+  /** Accepts an OAuth access token (Claude connector) or a lixa_ API key (Claude Code, scripts). */
   const mcpAuth = async (req: Request, res: Response, next: NextFunction) => {
     const header = req.headers.authorization ?? "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-    if (token.startsWith("smp_")) {
+    if (token.startsWith("lixa_") || token.startsWith("smp_")) {
       const workspace = await svc.workspaceForApiKey(s, token);
       if (!workspace) {
         res.status(401).json({ error: "Invalid API key. Create one at /dashboard." });
@@ -195,7 +196,7 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
 
   app.get("/login", (_req, res) => {
     res.send(
-      page("Log in", `<h1>Log in</h1><form method="post" action="/login"><p><input name="key" placeholder="smp_…" size="50" required></p><button>Log in</button></form>`),
+      page("Log in", `<h1>Log in</h1><form method="post" action="/login"><p><input name="key" placeholder="lixa_…" size="50" required></p><button>Log in</button></form>`),
     );
   });
 
@@ -220,7 +221,10 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
         const rows = PLATFORMS.map((p) => {
           const connected = accounts.filter((a) => a.platform === p);
           const label = connected.length ? connected.map((a) => esc(a.displayName)).join(", ") : `<span class="muted">not connected</span>`;
-          return `<li><strong>${p}</strong>: ${label} · <a href="/oauth/${p}/start?brandId=${esc(b.id)}">${connected.length ? "reconnect" : "connect"}</a></li>`;
+          const action = svc.platformConfigured(s.config, p)
+            ? `<a href="/oauth/${p}/start?brandId=${esc(b.id)}">${connected.length ? "reconnect" : "connect"}</a>`
+            : `<span class="muted">coming soon</span>`;
+          return `<li><strong>${p}</strong>: ${label} · ${action}</li>`;
         }).join("");
         return `<div class="card"><h3>${esc(b.name)}${writable.has(b.id) ? "" : '<span class="tag">read-only on current plan</span>'}</h3><ul>${rows}</ul></div>`;
       }),
@@ -296,13 +300,13 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
       res.send(
         page(
           "Sign in",
-          `<h1>Connect ${esc(clientName)} to Social Media Planner</h1>
+          `<h1>Connect ${esc(clientName)} to LIXA</h1>
           <div class="card"><h3>New here?</h3><form method="post" action="/oauth/consent/session">${req}
             <input type="hidden" name="mode" value="signup">
             <p><input name="name" placeholder="Company or your name" required></p><button>Create a free workspace</button></form></div>
           <div class="card"><h3>Already have a workspace?</h3><form method="post" action="/oauth/consent/session">${req}
             <input type="hidden" name="mode" value="login">
-            <p><input name="key" placeholder="Your API key (smp_…)" size="50" required></p><button>Log in</button></form></div>`,
+            <p><input name="key" placeholder="Your API key (lixa_…)" size="50" required></p><button>Log in</button></form></div>`,
         ),
       );
       return;
@@ -396,7 +400,12 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
       res.status(404).send(page("Not found", "<p>Brand not found</p>"));
       return;
     }
-    res.redirect(svc.connectUrl(s, req.workspace!, brand, platform));
+    try {
+      res.redirect(svc.connectUrl(s, req.workspace!, brand, platform));
+    } catch (err) {
+      if (!(err instanceof PlatformNotConfiguredError)) throw err;
+      res.status(503).send(page("Not available yet", `<h1>Not available yet</h1><p>${esc(err.message)}</p><p><a href="/dashboard">Back to dashboard</a></p>`));
+    }
   });
 
   app.get("/oauth/:platform/callback", async (req, res) => {

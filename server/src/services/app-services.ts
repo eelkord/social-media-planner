@@ -5,7 +5,7 @@ import type { Brand, ConnectedAccount, MediaType, Platform, Post, Workspace } fr
 import { adapters, type AdapterContext, type Comment, type Conversation } from "../platforms/index.js";
 import { canAddBrand, canSchedulePost, planFor, PlanLimitError, writableBrandIds } from "../plans.js";
 import type { Store } from "../store/types.js";
-import { NotFoundError, ReadOnlyBrandError } from "./errors.js";
+import { NotFoundError, PlatformNotConfiguredError, ReadOnlyBrandError } from "./errors.js";
 
 export interface Services {
   store: Store;
@@ -94,8 +94,33 @@ export function readState(s: Services, state: string): ConnectState {
 
 export const redirectUri = (s: Services, platform: Platform) => `${s.config.publicUrl}/oauth/${platform}/callback`;
 
+const PLATFORM_NAMES: Record<Platform, string> = {
+  instagram: "Instagram",
+  facebook: "Facebook",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  whatsapp: "WhatsApp",
+};
+
+/** Whether the server has the developer-app credentials needed to connect accounts on this platform. */
+export function platformConfigured(config: Config, platform: Platform): boolean {
+  switch (platform) {
+    case "facebook":
+      return Boolean(config.meta.appId && config.meta.appSecret);
+    case "instagram":
+      return Boolean(config.instagram.appId && config.instagram.appSecret);
+    case "youtube":
+      return Boolean(config.google.clientId && config.google.clientSecret);
+    case "tiktok":
+      return Boolean(config.tiktok.clientKey && config.tiktok.clientSecret);
+    case "whatsapp":
+      return true; // connected manually with a token the user pastes
+  }
+}
+
 export function connectUrl(s: Services, workspace: Workspace, brand: Brand, platform: Platform): string {
   if (platform === "whatsapp") return `${s.config.publicUrl}/dashboard/brands/${brand.id}/whatsapp`;
+  if (!platformConfigured(s.config, platform)) throw new PlatformNotConfiguredError(PLATFORM_NAMES[platform]);
   const oauth = adapters[platform].oauth!;
   return oauth.authorizeUrl(s.config, redirectUri(s, platform), makeState(s, workspace.id, brand.id, platform));
 }

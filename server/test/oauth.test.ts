@@ -42,7 +42,7 @@ async function authorize(app: ReturnType<typeof createApp>, clientId: string, ch
   const signed = consentUrl.searchParams.get("request")!;
 
   const consent = await request(app).get("/oauth/consent").query({ request: signed });
-  expect(consent.text).toContain("Connect Claude to Social Media Planner");
+  expect(consent.text).toContain("Connect Claude to LIXA");
 
   const session = await request(app).post("/oauth/consent/session").type("form").send({ request: signed, mode: "signup", name: "Acme" });
   expect(session.text).toContain("Allow Claude to use Acme?");

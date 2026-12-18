@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lixa": {
+      "type": "http",
+      "url": "${LIXA_URL:-https://lixa.vercel.app}/mcp"
+    }
+  }
+}

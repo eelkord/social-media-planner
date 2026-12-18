@@ -23,7 +23,7 @@ export function sha256(value: string): string {
 }
 
 export function newApiKey(): string {
-  return `smp_${randomBytes(24).toString("base64url")}`;
+  return `lixa_${randomBytes(24).toString("base64url")}`;
 }
 
 export function newId(prefix: string): string {
