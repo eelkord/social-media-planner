@@ -102,6 +102,24 @@ describe("HTTP app", () => {
     const dash = await request(app).get("/dashboard").set("cookie", cookie);
     expect(dash.text).toContain("0 of 1 brands used");
   });
+
+  it("says a platform is not available yet when its app credentials are missing", async () => {
+    const app = createApp(testServices()); // Instagram configured, Facebook (META_APP_ID) not
+    const signup = await request(app).post("/signup").type("form").send({ name: "Acme" });
+    const cookie = signup.headers["set-cookie"];
+    await request(app).post("/dashboard/brands").set("cookie", cookie).type("form").send({ name: "Acme" });
+    const dash = await request(app).get("/dashboard").set("cookie", cookie);
+    const brandId = /brandId=([^"&]+)/.exec(dash.text)![1];
+    expect(dash.text).toContain("coming soon");
+
+    const fb = await request(app).get(`/oauth/facebook/start?brandId=${brandId}`).set("cookie", cookie);
+    expect(fb.status).toBe(503);
+    expect(fb.text).toContain("Facebook connections aren");
+
+    const ig = await request(app).get(`/oauth/instagram/start?brandId=${brandId}`).set("cookie", cookie);
+    expect(ig.status).toBe(302);
+    expect(ig.headers.location).toContain("client_id=ig_app");
+  });
 });
 
 describe("cron endpoint", () => {

@@ -13,3 +13,10 @@ export class ReadOnlyBrandError extends Error {
     this.name = "ReadOnlyBrandError";
   }
 }
+
+export class PlatformNotConfiguredError extends Error {
+  constructor(platformName: string) {
+    super(`${platformName} connections aren't switched on yet. The LIXA operator needs to add the ${platformName} app credentials to the server.`);
+    this.name = "PlatformNotConfiguredError";
+  }
+}

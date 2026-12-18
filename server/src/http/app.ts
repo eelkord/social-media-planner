@@ -9,6 +9,7 @@ import { PLATFORMS, type Platform, type Workspace } from "../domain.js";
 import { buildMcpServer } from "../mcp/server.js";
 import { adapters } from "../platforms/index.js";
 import { PlanLimitError, PLANS, planFor, writableBrandIds } from "../plans.js";
+import { PlatformNotConfiguredError } from "../services/errors.js";
 import * as svc from "../services/app-services.js";
 import { esc, page } from "./html.js";
 import { ingestMetaWebhook, verifyMetaSignature } from "./webhooks.js";
@@ -220,7 +221,10 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
         const rows = PLATFORMS.map((p) => {
           const connected = accounts.filter((a) => a.platform === p);
           const label = connected.length ? connected.map((a) => esc(a.displayName)).join(", ") : `<span class="muted">not connected</span>`;
-          return `<li><strong>${p}</strong>: ${label} · <a href="/oauth/${p}/start?brandId=${esc(b.id)}">${connected.length ? "reconnect" : "connect"}</a></li>`;
+          const action = svc.platformConfigured(s.config, p)
+            ? `<a href="/oauth/${p}/start?brandId=${esc(b.id)}">${connected.length ? "reconnect" : "connect"}</a>`
+            : `<span class="muted">coming soon</span>`;
+          return `<li><strong>${p}</strong>: ${label} · ${action}</li>`;
         }).join("");
         return `<div class="card"><h3>${esc(b.name)}${writable.has(b.id) ? "" : '<span class="tag">read-only on current plan</span>'}</h3><ul>${rows}</ul></div>`;
       }),
@@ -396,7 +400,12 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
       res.status(404).send(page("Not found", "<p>Brand not found</p>"));
       return;
     }
-    res.redirect(svc.connectUrl(s, req.workspace!, brand, platform));
+    try {
+      res.redirect(svc.connectUrl(s, req.workspace!, brand, platform));
+    } catch (err) {
+      if (!(err instanceof PlatformNotConfiguredError)) throw err;
+      res.status(503).send(page("Not available yet", `<h1>Not available yet</h1><p>${esc(err.message)}</p><p><a href="/dashboard">Back to dashboard</a></p>`));
+    }
   });
 
   app.get("/oauth/:platform/callback", async (req, res) => {
