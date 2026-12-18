@@ -1,9 +1,9 @@
 {
-  "name": "social-media-planner",
+  "name": "lixa",
   "version": "0.1.0",
   "description": "Schedule posts, read analytics, and answer comments and DMs across Instagram, Facebook, YouTube, TikTok and WhatsApp. Free for 1 brand, $10/month for 5, $30/month for unlimited.",
   "author": {
-    "name": "Social Media Planner"
+    "name": "LIXA"
   },
   "keywords": [
     "instagram",
@@ -15,6 +15,6 @@
     "scheduling",
     "inbox"
   ],
-  "homepage": "https://app.example.com",
-  "privacyPolicyUrl": "https://app.example.com/privacy"
+  "homepage": "https://lixa.vercel.app",
+  "privacyPolicyUrl": "https://lixa.vercel.app/privacy"
 }

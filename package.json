@@ -1,5 +1,5 @@
 {
-  "name": "social-media-planner",
+  "name": "lixa",
   "private": true,
   "workspaces": ["server"],
   "scripts": {

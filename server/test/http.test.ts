@@ -97,7 +97,7 @@ describe("HTTP app", () => {
     const app = createApp(testServices());
     expect((await request(app).get("/dashboard")).status).toBe(302);
     const signup = await request(app).post("/signup").type("form").send({ name: "Acme" });
-    expect(signup.text).toContain("smp_");
+    expect(signup.text).toContain("lixa_");
     const cookie = signup.headers["set-cookie"];
     const dash = await request(app).get("/dashboard").set("cookie", cookie);
     expect(dash.text).toContain("0 of 1 brands used");

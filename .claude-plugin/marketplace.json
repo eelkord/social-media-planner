@@ -1,11 +1,11 @@
 {
-  "name": "social-media-planner",
-  "owner": { "name": "Social Media Planner" },
+  "name": "lixa",
+  "owner": { "name": "LIXA" },
   "metadata": { "description": "Run Instagram, Facebook, YouTube, TikTok and WhatsApp from Claude." },
   "plugins": [
     {
-      "name": "social-media-planner",
-      "source": "./plugin/social-media-planner",
+      "name": "lixa",
+      "source": "./plugin/lixa",
       "description": "Schedule posts, read analytics, and answer comments and DMs across Instagram, Facebook, YouTube, TikTok and WhatsApp.",
       "version": "0.1.0",
       "category": "marketing"

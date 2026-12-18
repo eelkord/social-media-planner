@@ -1,4 +1,4 @@
-# Social Media Planner
+# LIXA
 
 A Claude plugin that connects Claude to Instagram, Facebook, YouTube, TikTok and WhatsApp. Customers schedule posts, read analytics and answer comments and DMs from Claude, with Claude drafting every reply.
 
@@ -14,7 +14,7 @@ A **brand** is one business identity with up to one account per channel.
 
 ```
 .claude-plugin/marketplace.json   Plugin marketplace (customers add this repo in Claude)
-plugin/social-media-planner/      The Claude plugin: connector, skills, slash commands
+plugin/lixa/      The Claude plugin: connector, skills, slash commands
 server/                           Hosted service: MCP server, dashboard, OAuth, billing, webhooks
   src/mcp/server.ts               MCP tools Claude calls
   src/platforms/                  One adapter per platform (official APIs)
@@ -37,8 +37,8 @@ npm run dev                     # http://localhost:3000
 Without `DATABASE_URL` the server uses an in-memory store. Point the plugin at it and sign in when Claude asks:
 
 ```bash
-export SMP_URL=http://localhost:3000
-claude --plugin-dir plugin/social-media-planner
+export LIXA_URL=http://localhost:3000
+claude --plugin-dir plugin/lixa
 ```
 
 ## How Claude signs in
@@ -50,7 +50,7 @@ The MCP endpoint (`/mcp`) is an OAuth 2.1 protected resource, which is what Clau
 3. The user lands on `/oauth/consent`, creates a workspace or logs in, and clicks **Allow**.
 4. Claude exchanges the code at `/token` for a 1-hour access token and a 30-day refresh token (rotated on every use; revocable at `/revoke`).
 
-Tokens are opaque and stored only as SHA-256 hashes, bound to the workspace and to the `/mcp` resource. `smp_` API keys still work on `/mcp` for Claude Code and scripts.
+Tokens are opaque and stored only as SHA-256 hashes, bound to the workspace and to the `/mcp` resource. `lixa_` API keys still work on `/mcp` for Claude Code and scripts.
 
 For production, set `PUBLIC_URL` to your `https://` address (the issuer must be HTTPS) and `TRUST_PROXY=1` if you run behind a load balancer, so the OAuth endpoints' rate limits see real client IPs.
 

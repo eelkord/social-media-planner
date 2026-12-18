@@ -20,7 +20,7 @@ declare module "express-serve-static-core" {
   }
 }
 
-const COOKIE = "smp_key";
+const COOKIE = "lixa_key";
 
 function cookie(req: Request, name: string): string | undefined {
   for (const part of (req.headers.cookie ?? "").split(";")) {
@@ -57,7 +57,7 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
       issuerUrl: new URL(s.config.publicUrl),
       resourceServerUrl: mcpUrl,
       scopesSupported: [SCOPE],
-      resourceName: "Social Media Planner",
+      resourceName: "LIXA",
       serviceDocumentationUrl: new URL(`${s.config.publicUrl}/`),
     }),
   );
@@ -69,11 +69,11 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
     expectedResource: mcpUrl,
   });
 
-  /** Accepts an OAuth access token (Claude connector) or an smp_ API key (Claude Code, scripts). */
+  /** Accepts an OAuth access token (Claude connector) or a lixa_ API key (Claude Code, scripts). */
   const mcpAuth = async (req: Request, res: Response, next: NextFunction) => {
     const header = req.headers.authorization ?? "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-    if (token.startsWith("smp_")) {
+    if (token.startsWith("lixa_") || token.startsWith("smp_")) {
       const workspace = await svc.workspaceForApiKey(s, token);
       if (!workspace) {
         res.status(401).json({ error: "Invalid API key. Create one at /dashboard." });
@@ -195,7 +195,7 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
 
   app.get("/login", (_req, res) => {
     res.send(
-      page("Log in", `<h1>Log in</h1><form method="post" action="/login"><p><input name="key" placeholder="smp_…" size="50" required></p><button>Log in</button></form>`),
+      page("Log in", `<h1>Log in</h1><form method="post" action="/login"><p><input name="key" placeholder="lixa_…" size="50" required></p><button>Log in</button></form>`),
     );
   });
 
@@ -296,13 +296,13 @@ export function createApp(s: svc.Services, opts: { stripe?: Stripe } = {}) {
       res.send(
         page(
           "Sign in",
-          `<h1>Connect ${esc(clientName)} to Social Media Planner</h1>
+          `<h1>Connect ${esc(clientName)} to LIXA</h1>
           <div class="card"><h3>New here?</h3><form method="post" action="/oauth/consent/session">${req}
             <input type="hidden" name="mode" value="signup">
             <p><input name="name" placeholder="Company or your name" required></p><button>Create a free workspace</button></form></div>
           <div class="card"><h3>Already have a workspace?</h3><form method="post" action="/oauth/consent/session">${req}
             <input type="hidden" name="mode" value="login">
-            <p><input name="key" placeholder="Your API key (smp_…)" size="50" required></p><button>Log in</button></form></div>`,
+            <p><input name="key" placeholder="Your API key (lixa_…)" size="50" required></p><button>Log in</button></form></div>`,
         ),
       );
       return;

@@ -1,4 +1,4 @@
-# Social Media Planner plugin for Claude
+# LIXA plugin for Claude
 
 Run Instagram, Facebook, YouTube, TikTok and WhatsApp from Claude.
 
@@ -7,18 +7,18 @@ Run Instagram, Facebook, YouTube, TikTok and WhatsApp from Claude.
 1. In Claude, add the marketplace and install the plugin:
    ```
    /plugin marketplace add eelkord/social-media-planner
-   /plugin install social-media-planner@social-media-planner
+   /plugin install lixa@lixa
    ```
 2. The first time Claude uses it, you're asked to sign in. Create a free workspace (or log in) and click **Allow**. No API key needed.
 
-Self-hosting or testing locally? Set `SMP_URL` to your server's address before starting Claude. To use an API key instead of signing in (scripts, CI), add the server yourself:
+Self-hosting or testing locally? Set `LIXA_URL` to your server's address before starting Claude. To use an API key instead of signing in (scripts, CI), add the server yourself:
 ```
-claude mcp add --transport http social-media-planner "$SMP_URL/mcp" --header "Authorization: Bearer smp_..."
+claude mcp add --transport http lixa "$LIXA_URL/mcp" --header "Authorization: Bearer lixa_..."
 ```
 
 ## What's inside
 
-- **Connector** (`.mcp.json`): the hosted Social Media Planner server, with OAuth sign-in.
+- **Connector** (`.mcp.json`): the hosted LIXA server, with OAuth sign-in.
 - **Skills**: weekly-report, inbox-triage, repurpose-content, brand-voice.
 - **Commands**: `/schedule`, `/inbox`, `/report`, `/connect`.
 

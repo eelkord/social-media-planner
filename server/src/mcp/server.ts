@@ -35,7 +35,7 @@ const notSent = (what: string, preview: unknown) => ({
 
 /** Builds an MCP server bound to one workspace (resolved from the request's API key). */
 export function buildMcpServer(s: svc.Services, workspaceId: string): McpServer {
-  const server = new McpServer({ name: "social-media-planner", version: "0.1.0" });
+  const server = new McpServer({ name: "lixa", version: "0.1.0" });
   const ws = async (): Promise<Workspace> => {
     const w = await s.store.getWorkspace(workspaceId);
     if (!w) throw new Error("Workspace not found");

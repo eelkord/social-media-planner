@@ -1,7 +1,7 @@
 // Postgres schema, applied on startup (every statement is idempotent).
 // Embedded as a string so serverless bundles don't need to ship the .sql file.
 export const SCHEMA_SQL = `
--- Social Media Planner schema (Postgres 14+)
+-- LIXA schema (Postgres 14+)
 
 create table if not exists workspaces (
   id text primary key,
